@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทดสอบ AI ในเบราว์เซอร์</title>
+<style>
+/* VOICE: เครื่องมือทดสอบแบบห้องแล็บ ชัด ตรง ไม่ตกแต่ง
+   IDEA: ใบบันทึกผลการทดลอง กรอกทีละขั้นจากบนลงล่าง
+   PICTURE: ตัวเครื่องมือเองคือภาพหลัก (ตรวจเครื่อง > โหลด > ทดสอบ > ผล)
+   COLOUR/TYPE: ขาวกับหมึกเข้ม สีเน้นน้ำเงินเดียว ฟอนต์ระบบที่อ่านไทยได้
+   LAYOUT: คอลัมน์เดียว กว้างไม่เกิน 760px อ่านบนมือถือได้ก่อน */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101318);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5b6370,#9aa3b2);--line:light-dark(#dfe3e8,#2a303a);--card:light-dark(#f6f7f9,#171b22);--acc:light-dark(#1d4ed8,#7aa2ff);--ok:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai","Sarabun",Tahoma,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:clamp(26px,6vw,34px);line-height:1.15;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:19px;margin:0 0 10px}
+p{margin:0 0 10px}
+.sub{color:var(--mute);margin-bottom:18px}
+section{border-top:1px solid var(--line);padding:18px 0}
+.step{color:var(--acc);font-weight:700;margin-right:6px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.checks li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--card);border-radius:8px}
+.checks b{font-weight:600;text-align:right}
+.good{color:var(--ok)}.badc{color:var(--bad)}
+.models{display:grid;gap:8px}
+.model{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.model:has(input:checked){border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.model input{margin-top:5px;width:18px;height:18px;accent-color:var(--acc)}
+.model .nm{font-weight:600}.model .meta{color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0b1020);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{height:10px;background:var(--card);border-radius:6px;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.ptext{color:var(--mute);font-size:14px;margin-top:6px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button{font-size:15px;min-height:40px;padding:6px 12px;text-align:left}
+.chips .sk{font-size:13px;color:var(--mute);display:block}
+textarea{width:100%;font:inherit;font-size:16px;min-height:88px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+label.tog{display:flex;gap:8px;align-items:center;font-size:15px}
+label.tog input{width:20px;height:20px;accent-color:var(--acc)}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border-radius:10px;padding:12px;min-height:80px;margin-top:12px}
+.think{margin-top:10px;color:var(--mute);font-size:14px}
+.think pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;font:inherit}
+.stats{font-size:14px;color:var(--mute);margin-top:8px}
+.hint{font-size:14px;margin-top:8px;padding:8px 12px;border-left:3px solid var(--acc);background:var(--card);border-radius:0 8px 8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.err{color:var(--bad);font-weight:600}
+input.dev{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:min(100%,320px)}
+.copybox{width:100%;min-height:120px;margin-top:8px;font-size:13px}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>ทดสอบ AI ในเบราว์เซอร์</h1>
+<p class="sub">ลองโมเดลเล็กหลายขนาดบนเครื่องนี้ โมเดลรันในเบราว์เซอร์ทั้งหมด ไม่ส่งข้อความไปเซิร์ฟเวอร์ ไฟล์โมเดลดาวน์โหลดครั้งแรกครั้งเดียว แล้วเก็บไว้ในเครื่อง</p>
+
+<section>
+<h2><span class="step">1</span>เครื่องนี้พร้อมไหม</h2>
+<ul class="checks" id="checks"><li><span>กำลังตรวจ</span><b>…</b></li></ul>
+<div class="row"><span>ชื่อเครื่องในผลทดสอบ</span><input class="dev" id="dev" aria-label="ชื่อเครื่อง"></div>
+</section>
+
+<section>
+<h2><span class="step">2</span>เลือกโมเดลแล้วโหลด</h2>
+<p class="sub" style="margin-bottom:10px">เริ่มจากตัวเล็กก่อน บนมือถือแนะนำไม่เกิน 2B ตัวเลขคือหน่วยความจำการ์ดจอที่ต้องใช้โดยประมาณ</p>
+<div class="models" id="models"></div>
+<div class="row">
+<button class="pri" id="load">โหลดโมเดล</button>
+<button id="del">ลบโมเดลนี้ออกจากเครื่อง</button>
+</div>
+<div class="bar" aria-hidden="true"><i id="bar"></i></div>
+<div class="ptext" id="ptext">ยังไม่ได้โหลดโมเดล</div>
+</section>
+
+<section>
+<h2><span class="step">3</span>ทดสอบ</h2>
+<div class="chips" id="chips"></div>
+<textarea id="q" placeholder="พิมพ์คำถามเอง หรือแตะโจทย์ด้านบน"></textarea>
+<div class="row">
+<label class="tog"><input type="checkbox" id="think"> ให้คิดก่อนตอบ (ช้ากว่า เฉพาะ Qwen)</label>
+</div>
+<div class="row">
+<button class="pri" id="send" disabled>ส่ง</button>
+<button id="stop" disabled>หยุด</button>
+</div>
+<div class="hint" id="hint" hidden></div>
+<div class="out" id="out" aria-live="polite"></div>
+<details class="think" id="thinkbox" hidden><summary>ความคิดของโมเดล</summary><pre id="thinktext"></pre></details>
+<div class="stats" id="stats"></div>
+<div class="row" id="judge" hidden>
+<span>คำตอบนี้</span>
+<button id="ok">ถูก</button>
+<button id="ng">ผิด</button>
+</div>
+</section>
+
+<section>
+<h2><span class="step">4</span>ผลการทดสอบ</h2>
+<p class="sub" style="margin-bottom:10px">เก็บไว้ในเบราว์เซอร์นี้ กดคัดลอกแล้วส่งกลับมาให้ผู้ช่วยดูได้</p>
+<div class="scroll"><table><thead><tr><th>เครื่อง</th><th>โมเดล</th><th>ทักษะ</th><th class="n">คำ/วิ</th><th class="n">รอคำแรก</th><th>ผล</th></tr></thead><tbody id="rows"><tr><td colspan="6">ยังไม่มีผล</td></tr></tbody></table></div>
+<div class="row">
+<button id="copy">คัดลอกผลทั้งหมด</button>
+<button id="clear">ล้างผล</button>
+</div>
+<textarea class="copybox" id="copybox" hidden readonly aria-label="ผลสำหรับคัดลอก"></textarea>
+</section>
+</main>
+
+<script type="module">
+{
+const CDN = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
+const PICKS = [
+  {id:"Qwen3.5-0.8B-q4f16_1-MLC", name:"Qwen3.5 0.8B", note:"ตัวเล็กรุ่นใหม่ เหมาะกับมือถือ"},
+  {id:"Llama-3.2-1B-Instruct-q4f16_1-MLC", name:"Llama 3.2 1B", note:"ใช้หน่วยความจำน้อยที่สุด ไว้เทียบค่าย ภาษาไทยอาจอ่อน"},
+  {id:"Qwen3-1.7B-q4f16_1-MLC", name:"Qwen3 1.7B", note:"มือถือรุ่นใหม่"},
+  {id:"Qwen3.5-2B-q4f16_1-MLC", name:"Qwen3.5 2B", note:"มือถือแรงๆ หรือคอม"},
+  {id:"Qwen3.5-4B-q4f16_1-MLC", name:"Qwen3.5 4B", note:"คอม เช่น Mac mini"}
+];
+const TESTS = [
+  {skill:"คำนวณ", q:"ร้านขายเสื้อตัวละ 250 บาท ถ้าซื้อ 3 ตัวได้ส่วนลด 10% ต้องจ่ายทั้งหมดกี่บาท แสดงวิธีคิดสั้นๆ", a:"675 บาท"},
+  {skill:"คำนวณ", q:"กู้เงิน 10,000 บาท ดอกเบี้ย 1% ต่อเดือนแบบไม่ทบต้น นาน 6 เดือน ดอกเบี้ยรวมเท่าไร", a:"600 บาท"},
+  {skill:"ความรู้ทั่วไป", q:"เมืองหลวงของประเทศออสเตรเลียคือเมืองอะไร ตอบสั้นๆ", a:"แคนเบอร์รา (ไม่ใช่ซิดนีย์)"},
+  {skill:"ความรู้ทั่วไป", q:"อธิบายให้เด็ก ป.6 เข้าใจว่าทำไมท้องฟ้าเป็นสีฟ้า ไม่เกิน 3 ประโยค", a:"แสงสีฟ้ากระเจิงในอากาศมากกว่าสีอื่น ภาษาต้องเข้าใจง่าย"},
+  {skill:"เขียนโค้ด", q:"เขียนฟังก์ชัน Python ชื่อ is_prime(n) ตรวจว่า n เป็นจำนวนเฉพาะหรือไม่ พร้อมตัวอย่างเรียกใช้", a:"is_prime(7) ได้ True, is_prime(8) ได้ False, is_prime(1) ได้ False"},
+  {skill:"เขียนโค้ด", q:"เขียน JavaScript หาค่าเฉลี่ยของ [4, 8, 15, 16, 23, 42] แล้วบอกผลลัพธ์", a:"18"}
+];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let webllm = null, engine = null, loadedId = null, hasF16 = true, busy = false;
+let current = null; // {skill, q, a}
+let lastRun = null;
+let results = store.get("webai-results", []);
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d=1) => (n == null || !isFinite(n)) ? "–" : Number(n).toFixed(d);
+
+function guessDevice(){
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(ua)) return "Android";
+  if (/Macintosh/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows";
+  return "เครื่องนี้";
+}
+$("dev").value = store.get("webai-device", guessDevice());
+$("dev").addEventListener("change", () => store.set("webai-device", $("dev").value.trim() || guessDevice()));
+
+function renderChecks(items){
+  $("checks").innerHTML = items.map(([k, v, cls]) => `<li><span>${esc(k)}</span><b class="${cls||""}">${esc(v)}</b></li>`).join("");
+}
+
+async function checkDevice(){
+  const items = [];
+  let gpuOk = false;
+  if (!window.isSecureContext){
+    items.push(["เปิดผ่าน https หรือ localhost", "ไม่ใช่ ต้องเปิดผ่าน https", "badc"]);
+  }
+  if (!("gpu" in navigator)){
+    items.push(["WebGPU", "ไม่รองรับ ลองอัปเดตเบราว์เซอร์", "badc"]);
+  } else {
+    try{
+      const ad = await navigator.gpu.requestAdapter();
+      if (!ad){ items.push(["WebGPU", "หาการ์ดจอไม่เจอ", "badc"]); }
+      else {
+        gpuOk = true;
+        hasF16 = ad.features.has("shader-f16");
+        const info = ad.info || {};
+        items.push(["WebGPU", "รองรับ", "good"]);
+        items.push(["การ์ดจอ", [info.vendor, info.architecture].filter(Boolean).join(" ") || "เบราว์เซอร์ไม่บอก"]);
+        items.push(["คำนวณแบบ f16 (เร็วกว่า)", hasF16 ? "ได้" : "ไม่ได้ จะใช้แบบ f32 แทน", hasF16 ? "good" : ""]);
+        items.push(["ก้อนข้อมูลใหญ่สุดที่ส่งให้การ์ดจอได้", Math.round(ad.limits.maxBufferSize / 1048576) + " MB"]);
+      }
+    }catch(e){ items.push(["WebGPU", "ตรวจไม่ได้: " + e.message, "badc"]); }
+  }
+  if (navigator.deviceMemory) items.push(["RAM (ค่าประมาณจากเบราว์เซอร์)", "อย่างน้อย " + navigator.deviceMemory + " GB"]);
+  try{
+    const est = await navigator.storage.estimate();
+    if (est && est.quota) items.push(["พื้นที่ที่เว็บนี้ใช้ได้", ((est.quota - (est.usage||0)) / 1073741824).toFixed(1) + " GB"]);
+  }catch(e){}
+  renderChecks(items);
+  return gpuOk;
+}
+
+function realId(id){ return hasF16 ? id : id.replace("q4f16_1", "q4f32_1"); }
+
+function renderModels(){
+  const list = (webllm && webllm.prebuiltAppConfig.model_list) || [];
+  const saved = store.get("webai-model", PICKS[0].id);
+  $("models").innerHTML = PICKS.map(p => {
+    const rec = list.find(r => r.model_id === realId(p.id));
+    const vram = rec && rec.vram_required_MB ? (rec.vram_required_MB / 1024).toFixed(1) + " GB" : "–";
+    return `<label class="model"><input type="radio" name="m" value="${esc(p.id)}" ${p.id === saved ? "checked" : ""} ${rec ? "" : "disabled"}><span><span class="nm">${esc(p.name)}</span> <span class="meta">· ใช้ราว ${esc(vram)}</span><br><span class="meta">${esc(rec ? p.note : "ไม่มีในเวอร์ชันนี้")}</span></span></label>`;
+  }).join("");
+}
+function chosen(){ const r = document.querySelector('input[name="m"]:checked'); return r ? r.value : PICKS[0].id; }
+function pickName(id){ const p = PICKS.find(x => x.id === id); return p ? p.name : id; }
+
+function renderChips(){
+  $("chips").innerHTML = TESTS.map((t, i) => `<button data-i="${i}"><span class="sk">${esc(t.skill)}</span>${esc(t.q.length > 34 ? t.q.slice(0, 34) + "…" : t.q)}</button>`).join("");
+}
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const t = TESTS[+b.dataset.i];
+  current = t; $("q").value = t.q;
+  $("hint").hidden = false; $("hint").textContent = "คำตอบที่ถูก: " + t.a;
+});
+$("q").addEventListener("input", () => {
+  if (current && $("q").value !== current.q){ current = null; $("hint").hidden = true; }
+});
+
+function setProgress(p, text){
+  $("bar").style.width = Math.round((p || 0) * 100) + "%";
+  if (text) $("ptext").textContent = text;
+}
+function setBusy(b){
+  busy = b;
+  $("load").disabled = b; $("del").disabled = b;
+  $("send").disabled = b || !engine; $("stop").disabled = !b || !engine;
+}
+
+$("load").addEventListener("click", async () => {
+  if (!webllm) return;
+  const id = chosen(); store.set("webai-model", id);
+  setBusy(true); setProgress(0, "กำลังเตรียม…");
+  try{
+    const t0 = performance.now();
+    const cb = r => setProgress(r.progress, r.text);
+    if (!engine) engine = await webllm.CreateMLCEngine(realId(id), {initProgressCallback: cb});
+    else { engine.setInitProgressCallback(cb); await engine.reload(realId(id)); }
+    loadedId = id;
+    setProgress(1, `โหลด ${pickName(id)} เสร็จใน ${fmt((performance.now() - t0) / 1000, 0)} วินาที พร้อมทดสอบ`);
+  }catch(e){
+    loadedId = null; engine = null;
+    $("ptext").innerHTML = `<span class="err">โหลดไม่สำเร็จ:</span> ${esc(e.message || e)}<br>ลองโมเดลที่เล็กลง หรือปิดแท็บอื่นแล้วลองใหม่`;
+  }
+  setBusy(false);
+});
+
+$("del").addEventListener("click", async () => {
+  if (!webllm) return;
+  const id = chosen();
+  setBusy(true);
+  try{
+    if (loadedId === id && engine){ await engine.unload(); engine = null; loadedId = null; }
+    await webllm.deleteModelAllInfoInCache(realId(id));
+    setProgress(0, `ลบ ${pickName(id)} ออกจากเครื่องแล้ว`);
+  }catch(e){ $("ptext").textContent = "ลบไม่สำเร็จ: " + (e.message || e); }
+  setBusy(false);
+});
+
+function splitThink(s){
+  const open = s.indexOf("<think>");
+  if (open < 0) return {think:"", answer:s};
+  const close = s.indexOf("</think>", open);
+  if (close < 0) return {think:s.slice(open + 7), answer:s.slice(0, open)};
+  return {think:s.slice(open + 7, close), answer:(s.slice(0, open) + s.slice(close + 8)).replace(/^\s+/, "")};
+}
+
+$("send").addEventListener("click", async () => {
+  const q = $("q").value.trim();
+  if (!q || !engine) return;
+  setBusy(true);
+  $("out").textContent = ""; $("thinktext").textContent = ""; $("thinkbox").hidden = true;
+  $("stats").textContent = "กำลังคิด…"; $("judge").hidden = true;
+  const isQwen = /^Qwen3/.test(loadedId || "");
+  const req = {messages:[{role:"user", content:q}], stream:true, stream_options:{include_usage:true}, temperature:0.6, max_tokens:1024};
+  if (isQwen) req.extra_body = {enable_thinking: $("think").checked};
+  let text = "", usage = null, first = 0, chunks = 0;
+  const t0 = performance.now();
+  try{
+    await engine.resetChat();
+    const stream = await engine.chat.completions.create(req);
+    for await (const ch of stream){
+      const d = ch.choices && ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content;
+      if (d){
+        if (!first) first = performance.now();
+        chunks++; text += d;
+        const sp = splitThink(text);
+        $("out").textContent = sp.answer || (sp.think ? "(กำลังคิด…)" : "");
+        if (sp.think){ $("thinkbox").hidden = false; $("thinktext").textContent = sp.think; }
+      }
+      if (ch.usage) usage = ch.usage;
+    }
+  }catch(e){
+    $("out").textContent = text;
+    $("stats").innerHTML = `<span class="err">เกิดข้อผิดพลาด:</span> ${esc(e.message || e)}`;
+    setBusy(false); return;
+  }
+  const t1 = performance.now();
+  const ex = (usage && usage.extra) || {};
+  const tokens = usage ? usage.completion_tokens : chunks;
+  const tps = ex.decode_tokens_per_s || (first && t1 > first ? tokens / ((t1 - first) / 1000) : null);
+  const ttft = ex.time_to_first_token_s || (first ? (first - t0) / 1000 : null);
+  $("stats").textContent = `${fmt(tps)} โทเคน/วินาที · รอคำแรก ${fmt(ttft)} วินาที · ยาว ${tokens} โทเคน · ใช้เวลารวม ${fmt((t1 - t0) / 1000)} วินาที`;
+  lastRun = {at:new Date().toLocaleString("th-TH"), device:$("dev").value.trim() || guessDevice(), model:pickName(loadedId), skill:current ? current.skill : "อื่นๆ", q:q.slice(0, 60), tps, ttft, tokens, think:isQwen && $("think").checked, verdict:"–"};
+  results.unshift(lastRun); store.set("webai-results", results); renderRows();
+  $("judge").hidden = false;
+  setBusy(false);
+});
+
+$("stop").addEventListener("click", () => { if (engine) engine.interruptGenerate(); });
+
+function judge(v){
+  if (!lastRun) return;
+  lastRun.verdict = v; store.set("webai-results", results); renderRows();
+  $("judge").hidden = true;
+}
+$("ok").addEventListener("click", () => judge("ถูก"));
+$("ng").addEventListener("click", () => judge("ผิด"));
+
+function renderRows(){
+  $("rows").innerHTML = results.length ? results.map(r => `<tr><td>${esc(r.device)}</td><td>${esc(r.model)}${r.think ? " (คิด)" : ""}</td><td>${esc(r.skill)}</td><td class="n">${fmt(r.tps)}</td><td class="n">${fmt(r.ttft)} วิ</td><td class="${r.verdict === "ถูก" ? "good" : r.verdict === "ผิด" ? "badc" : ""}">${esc(r.verdict)}</td></tr>`).join("") : `<tr><td colspan="6">ยังไม่มีผล</td></tr>`;
+}
+
+function resultText(){
+  return ["เวลา\tเครื่อง\tโมเดล\tคิดก่อนตอบ\tทักษะ\tโทเคน/วิ\tรอคำแรก(วิ)\tความยาว\tผล\tคำถาม"].concat(results.map(r => [r.at, r.device, r.model, r.think ? "ใช่" : "ไม่", r.skill, fmt(r.tps), fmt(r.ttft), r.tokens, r.verdict, r.q].join("\t"))).join("\n");
+}
+$("copy").addEventListener("click", async () => {
+  const t = resultText();
+  try{ await navigator.clipboard.writeText(t); $("copy").textContent = "คัดลอกแล้ว"; setTimeout(() => $("copy").textContent = "คัดลอกผลทั้งหมด", 1600); }
+  catch(e){ $("copybox").hidden = false; $("copybox").value = t; $("copybox").select(); }
+});
+$("clear").addEventListener("click", () => {
+  if ($("clear").dataset.sure !== "1"){ $("clear").dataset.sure = "1"; $("clear").textContent = "แตะอีกครั้งเพื่อล้าง"; setTimeout(() => { $("clear").dataset.sure = ""; $("clear").textContent = "ล้างผล"; }, 3000); return; }
+  results = []; store.set("webai-results", results); renderRows();
+  $("clear").dataset.sure = ""; $("clear").textContent = "ล้างผล";
+});
+
+renderChips(); renderRows(); renderModels();
+(async () => {
+  const gpuOk = await checkDevice();
+  try{ webllm = await import(CDN); }
+  catch(e){
+    $("ptext").innerHTML = `<span class="err">โหลดตัวรันโมเดลไม่สำเร็จ</span> ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า`;
+    $("load").disabled = true; $("del").disabled = true; return;
+  }
+  renderModels();
+  if (!gpuOk){ $("load").disabled = true; $("ptext").textContent = "เครื่องหรือเบราว์เซอร์นี้ยังใช้ WebGPU ไม่ได้ จึงรันโมเดลไม่ได้"; }
+  else $("ptext").textContent = "เลือกโมเดลแล้วกดโหลด ครั้งแรกต้องดาวน์โหลดไฟล์ราว 0.5–2.5 GB";
+})();
+}
+</script>
+</body>
+</html>
